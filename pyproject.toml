@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aegisai"
+version = "0.1.0"
+description = "AegisAI: an AI agent that audits infrastructure configuration and explains how to fix it"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.5", "pyyaml>=6.0", "typer>=0.12"]
+
+[project.optional-dependencies]
+ai = ["anthropic>=0.40"]
+desktop = ["pywebview>=5.0"]
+build = ["pyinstaller>=6.0"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+aegisai = "aegisai.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["aegisai*"]
+
+[tool.setuptools.package-data]
+aegisai = ["ui/*", "ui/vendor/*"]

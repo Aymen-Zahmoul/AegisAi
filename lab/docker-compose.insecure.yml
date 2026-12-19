@@ -1,0 +1,21 @@
+# Deliberately insecure lab. NEVER deploy this. It is the test target for AegisAI.
+services:
+  web:
+    image: nginx:latest
+    ports:
+      - "8080:80"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+  db:
+    image: postgres:16
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_PASSWORD: admin123
+  worker:
+    image: alpine:3.20
+    command: sleep infinity
+    privileged: true
+    network_mode: host
+    cap_add:
+      - SYS_ADMIN

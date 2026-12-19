@@ -1,0 +1,15 @@
+# Hardened counterpart of the insecure lab: AegisAI should report nothing here.
+services:
+  web:
+    image: nginx:1.27.2
+    user: "101:101"
+    ports:
+      - "127.0.0.1:8080:80"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+  db:
+    image: postgres:16.4
+    user: "999:999"
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password

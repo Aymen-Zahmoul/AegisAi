@@ -1,0 +1,16 @@
+{
+  "docker-compose.insecure.yml": [
+    "AEG-001:db",
+    "AEG-001:web",
+    "AEG-001:worker",
+    "AEG-002:worker",
+    "AEG-003:web",
+    "AEG-004:db",
+    "AEG-004:web",
+    "AEG-005:worker",
+    "AEG-006:db",
+    "AEG-007:worker",
+    "AEG-008:web"
+  ],
+  "docker-compose.secure.yml": []
+}

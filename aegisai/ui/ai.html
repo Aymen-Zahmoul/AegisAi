@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AegisAI — AI Assistant</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-subtle: #f8fafc;
+  --text: #0f172a;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --on-accent: #ffffff;
+  --code: #f1f5f9;
+  --critical: #dc2626;
+  --critical-soft: rgba(220, 38, 38, 0.1);
+  --low: #16a34a;
+  --low-soft: rgba(22, 163, 74, 0.1);
+  --medium: #d97706;
+  --medium-soft: rgba(217, 119, 6, 0.1);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.07);
+  --radius: 14px;
+  --radius-sm: 10px;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b0f17;
+  --surface: #131b28;
+  --surface-subtle: #182232;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --border: #233044;
+  --border-strong: #334155;
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-soft: rgba(59, 130, 246, 0.15);
+  --on-accent: #ffffff;
+  --code: #0d131f;
+  --critical: #f87171;
+  --critical-soft: rgba(248, 113, 113, 0.14);
+  --low: #4ade80;
+  --low-soft: rgba(74, 222, 128, 0.14);
+  --medium: #fbbf24;
+  --medium-soft: rgba(251, 191, 36, 0.14);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0f17;
+    --surface: #131b28;
+    --surface-subtle: #182232;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --border: #233044;
+    --border-strong: #334155;
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-soft: rgba(59, 130, 246, 0.15);
+    --on-accent: #ffffff;
+    --code: #0d131f;
+    --critical: #f87171;
+    --critical-soft: rgba(248, 113, 113, 0.14);
+    --low: #4ade80;
+    --low-soft: rgba(74, 222, 128, 0.14);
+    --medium: #fbbf24;
+    --medium-soft: rgba(251, 191, 36, 0.14);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+}
+
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+.logo-box {
+  width: 36px; height: 36px; border-radius: 10px;
+  background: var(--accent-soft); color: var(--accent);
+  display: grid; place-items: center; border: 1px solid var(--border);
+}
+.brand h1 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.brand p { margin: 0; font-size: 0.78rem; color: var(--muted); }
+
+.toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.pill-status {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 11px; border-radius: 999px;
+  background: var(--surface-subtle); border: 1px solid var(--border);
+  font-size: 0.78rem; font-weight: 500; color: var(--muted);
+}
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.dot.ok { background: var(--low); box-shadow: 0 0 0 3px var(--low-soft); }
+.dot.warn { background: var(--medium); box-shadow: 0 0 0 3px var(--medium-soft); }
+
+button, .btn, select {
+  height: 36px; padding: 0 13px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font: inherit; font-size: 0.84rem; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 6px;
+  text-decoration: none; cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+button:hover:not(:disabled), .btn:hover { background: var(--surface-subtle); border-color: var(--border-strong); }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+button.ghost:hover:not(:disabled) { background: var(--surface-subtle); color: var(--text); }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+button.icon-btn { width: 36px; padding: 0; justify-content: center; }
+
+.chat-shell {
+  flex: 1;
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 24px 20px;
+  min-height: 0;
+}
+
+.chat-feed {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 2px 16px;
+}
+
+.empty-chat {
+  margin: auto;
+  text-align: center;
+  max-width: 540px;
+  padding: 28px 20px;
+}
+.empty-chat h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.empty-chat p { margin: 0 0 18px; color: var(--muted); font-size: 0.9rem; }
+
+.prompts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.prompt-chip {
+  height: auto;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.msg {
+  display: flex;
+  flex-direction: column;
+  max-width: 82%;
+  gap: 6px;
+}
+.msg.user { align-self: flex-end; align-items: flex-end; }
+.msg.assistant { align-self: flex-start; align-items: flex-start; width: 100%; max-width: 88%; }
+
+.msg-role {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding: 0 4px;
+}
+
+.bubble {
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  box-shadow: var(--shadow-sm);
+}
+.msg.user .bubble {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-bottom-right-radius: 4px;
+}
+.msg.assistant .bubble {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
+  width: 100%;
+}
+
+.yaml-card {
+  margin-top: 10px;
+  background: var(--code);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.yaml-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.yaml-card pre {
+  margin: 0;
+  padding: 12px;
+  font: 0.8125rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+/* Shimmer skeleton */
+.skel {
+  position: relative;
+  overflow: hidden;
+  background: var(--border);
+  border-radius: 6px;
+  height: 13px;
+  margin-top: 8px;
+}
+.skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .skel::after { animation: none; } }
+
+/* Composer */
+.composer {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  box-shadow: var(--shadow-md);
+}
+.composer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.ctx-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.ctx-toggle input { width: 15px; height: 15px; accent-color: var(--accent); margin: 0; }
+
+.composer-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+textarea {
+  flex: 1;
+  min-height: 44px;
+  max-height: 140px;
+  resize: none;
+  background: var(--code);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 0.9rem;
+}
+textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.notice.error {
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--critical-soft);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--critical);
+  font-size: 0.875rem;
+}
+.hidden { display: none !important; }
+
+@media (max-width: 720px) {
+  header { padding: 10px 14px; }
+  .chat-shell { padding: 10px 12px 14px; }
+  .msg, .msg.assistant { max-width: 100%; }
+  .composer { padding: 10px; }
+  .composer-row { flex-direction: column; align-items: stretch; }
+  #send { width: 100%; justify-content: center; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo-box" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/>
+        <path d="M9 12l2 2 4-4"/>
+      </svg>
+    </div>
+    <div>
+      <h1>AegisAI Assistant</h1>
+      <p>Local security chat &amp; Compose builder (EN / FR / TN)</p>
+    </div>
+  </div>
+  <div class="toolbar">
+    <a class="btn" href="/">Scanner</a>
+    <div class="pill-status">
+      <span class="dot" id="ollama-dot"></span>
+      <span id="ollama-text">Connecting</span>
+    </div>
+    <select id="model" aria-label="Local model"></select>
+    <button type="button" id="clear-chat" class="ghost">Clear chat</button>
+    <button type="button" id="theme-btn" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main class="chat-shell">
+  <div id="error" role="alert"></div>
+  <div id="feed" class="chat-feed" aria-live="polite"></div>
+
+  <div class="composer">
+    <div class="composer-top">
+      <label class="ctx-toggle" for="use-ctx">
+        <input type="checkbox" id="use-ctx" checked>
+        <span id="ctx-label">Include current scanner YAML</span>
+      </label>
+      <div class="toolbar">
+        <select id="lang" style="height:30px;font-size:.78rem;padding:0 8px" aria-label="Voice language">
+          <option value="en-US">EN</option>
+          <option value="fr-FR">FR</option>
+          <option value="ar-TN">TN</option>
+        </select>
+        <button type="button" id="mic" style="height:30px;font-size:.78rem;padding:0 10px">Mic</button>
+      </div>
+    </div>
+    <div class="composer-row">
+      <textarea id="input" rows="1" placeholder="Ask about a finding, or say: 'Create a hardened Postgres + Redis stack' / 'Aamel stack nginx secure'..."></textarea>
+      <button type="button" id="send" class="primary">Send</button>
+    </div>
+  </div>
+</main>
+
+<script src="/vendor/anime.umd.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'onClick') e.addEventListener('click', v);
+    else e.setAttribute(k, v);
+  }
+  e.append(...kids);
+  return e;
+}
+
+// Theme sync
+const savedTheme = localStorage.getItem('aegis_theme');
+if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme;
+$('theme-btn').addEventListener('click', () => {
+  const isDark = document.documentElement.dataset.theme === 'dark' ||
+    (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+  const next = isDark ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem('aegis_theme', next);
+});
+
+// Sync context label with scanner draft
+function updateCtxLabel() {
+  const draft = (localStorage.getItem('aegisai_compose_draft') || '').trim();
+  const lines = draft ? draft.split('\n').length : 0;
+  $('ctx-label').textContent = lines ? `Include scanner YAML (${lines} lines)` : 'No YAML in scanner yet';
+}
+updateCtxLabel();
+window.addEventListener('storage', updateCtxLabel);
+
+// Models
+async function loadModels() {
+  let m;
+  try { m = await (await fetch('/api/models')).json(); }
+  catch { m = { running: false, models: [] }; }
+  const dot = $('ollama-dot'), txt = $('ollama-text'), sel = $('model');
+  if (m.running && m.models.length) {
+    dot.className = 'dot ok';
+    txt.textContent = `${m.models.length} model${m.models.length === 1 ? '' : 's'} ready`;
+  } else if (m.running) {
+    dot.className = 'dot warn';
+    txt.textContent = 'No models installed';
+  } else {
+    dot.className = 'dot';
+    txt.textContent = 'Ollama offline';
+  }
+  sel.replaceChildren(...m.models.map((n) => h('option', { value: n }, n)));
+  sel.disabled = !m.models.length;
+  sel.value = m.models.find((n) => n.startsWith('qwen2.5')) || m.models[0] || '';
+}
+loadModels();
+
+const STARTERS = [
+  'Audit my current YAML and explain the top risk',
+  'Create a hardened Nginx + Postgres Compose stack',
+  'Pourquoi monter docker.sock est dangereux ?',
+  'Aamel docker-compose secure fih redis w api',
+];
+
+function renderEmpty() {
+  const chips = h('div', { class: 'prompts' }, ...STARTERS.map((text) =>
+    h('button', {
+      type: 'button',
+      class: 'prompt-chip',
+      onClick: () => { $('input').value = text; sendMessage(); }
+    }, text)));
+  $('feed').replaceChildren(h('div', { class: 'empty-chat' },
+    h('h2', {}, 'Container Security Assistant'),
+    h('p', {}, 'Chat in English, French, or Tunisian. Build hardened Compose files, inspect risks, and send configs straight to the Scanner.'),
+    chips));
+}
+
+function buildMessageEl(m) {
+  const bubble = h('div', { class: 'bubble' }, m.content);
+  if (m.yaml_snippet) {
+    const copyBtn = h('button', {
+      type: 'button',
+      style: 'height:26px;font-size:.75rem;padding:0 10px',
+      onClick: async () => {
+        try { await navigator.clipboard.writeText(m.yaml_snippet); copyBtn.textContent = 'Copied!'; }
+        catch { copyBtn.textContent = 'Failed'; }
+        setTimeout(() => { copyBtn.textContent = 'Copy YAML'; }, 1500);
+      }
+    }, 'Copy YAML');
+    const sendBtn = h('button', {
+      type: 'button',
+      class: 'primary',
+      style: 'height:26px;font-size:.75rem;padding:0 10px',
+      onClick: () => {
+        localStorage.setItem('aegisai_compose_draft', m.yaml_snippet);
+        sendBtn.textContent = 'Sent to Scanner!';
+        setTimeout(() => { sendBtn.textContent = 'Send to Scanner'; }, 1800);
+      }
+    }, 'Send to Scanner');
+    bubble.append(h('div', { class: 'yaml-card' },
+      h('div', { class: 'yaml-head' },
+        h('span', {}, 'Generated YAML'),
+        h('div', { class: 'toolbar' }, copyBtn, sendBtn)),
+      h('pre', {}, m.yaml_snippet)));
+  }
+  const el = h('div', { class: `msg ${m.role}` },
+    h('div', { class: 'msg-role' }, m.role === 'user' ? 'You' : 'AegisAI'),
+    bubble);
+  return el;
+}
+
+function animateEl(el) {
+  const A = window.anime;
+  if (!A || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  A.animate(el, { opacity: [0, 1], translateY: [10, 0], duration: 320, ease: 'outQuad' });
+}
+
+async function loadChat() {
+  try {
+    const res = await (await fetch('/api/ai/chat')).json();
+    const msgs = res.messages || [];
+    if (!msgs.length) { renderEmpty(); return; }
+    $('feed').replaceChildren(...msgs.map(buildMessageEl));
+    $('feed').scrollTop = $('feed').scrollHeight;
+  } catch {
+    renderEmpty();
+  }
+}
+loadChat();
+
+let sending = false;
+async function sendMessage() {
+  if (sending) return;
+  const prompt = $('input').value.trim();
+  if (!prompt) return;
+  $('error').replaceChildren();
+  sending = true;
+  $('send').disabled = true;
+
+  const feed = $('feed');
+  if (feed.querySelector('.empty-chat')) feed.replaceChildren();
+
+  const userEl = buildMessageEl({ role: 'user', content: prompt, yaml_snippet: '' });
+  feed.append(userEl);
+  animateEl(userEl);
+  $('input').value = '';
+
+  const thinking = h('div', { class: 'msg assistant' },
+    h('div', { class: 'msg-role' }, 'AegisAI'),
+    h('div', { class: 'bubble' },
+      h('div', { class: 'skel', style: 'width:72%;margin-top:0' }),
+      h('div', { class: 'skel', style: 'width:90%' }),
+      h('div', { class: 'skel', style: 'width:48%' })));
+  feed.append(thinking);
+  feed.scrollTop = feed.scrollHeight;
+
+  const ctx = $('use-ctx').checked ? (localStorage.getItem('aegisai_compose_draft') || '') : '';
+  const langVal = $('lang').value;
+  const lang = langVal === 'ar-TN' ? 'ar-tn' : (langVal.startsWith('fr') ? 'fr' : 'en');
+
+  try {
+    const r = await fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, compose: ctx, model: $('model').value.trim(), lang }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'Chat failed');
+    const aiEl = buildMessageEl({ role: 'assistant', content: data.reply, yaml_snippet: data.compose_yaml || '' });
+    thinking.replaceWith(aiEl);
+    animateEl(aiEl);
+    feed.scrollTop = feed.scrollHeight;
+  } catch (e) {
+    thinking.remove();
+    $('error').replaceChildren(h('div', { class: 'notice error' }, e.message));
+  } finally {
+    sending = false;
+    $('send').disabled = false;
+    $('input').focus();
+  }
+}
+
+$('send').addEventListener('click', sendMessage);
+$('input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+
+$('clear-chat').addEventListener('click', async () => {
+  await fetch('/api/ai/chat', { method: 'DELETE' });
+  renderEmpty();
+});
+
+// Voice input
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SpeechRec) {
+  $('mic').disabled = true;
+  $('mic').title = 'Speech recognition unavailable in this WebView; type your message instead.';
+} else {
+  $('mic').addEventListener('click', () => {
+    const rec = new SpeechRec();
+    rec.lang = $('lang').value;
+    rec.interimResults = false;
+    $('mic').textContent = 'Listening...';
+    rec.onresult = (ev) => {
+      $('input').value = ev.results[0][0].transcript;
+      sendMessage();
+    };
+    rec.onend = () => { $('mic').textContent = 'Mic'; };
+    rec.onerror = () => { $('mic').textContent = 'Mic'; };
+    rec.start();
+  });
+}
+</script>
+</body>
+</html>

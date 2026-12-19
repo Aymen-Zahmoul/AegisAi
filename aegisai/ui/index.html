@@ -1,0 +1,2344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AegisAI — Docker Compose Security Auditor</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f6f9;
+  --bg-elevated: #ffffff;
+  --surface: #ffffff;
+  --surface-subtle: #f8fafc;
+  --text: #0f172a;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --on-accent: #ffffff;
+  --code: #f1f5f9;
+  --critical: #dc2626;
+  --critical-soft: rgba(220, 38, 38, 0.1);
+  --high: #ea580c;
+  --high-soft: rgba(234, 88, 12, 0.1);
+  --medium: #d97706;
+  --medium-soft: rgba(217, 119, 6, 0.1);
+  --low: #16a34a;
+  --low-soft: rgba(22, 163, 74, 0.1);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06);
+  --radius: 14px;
+  --radius-sm: 9px;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b0f17;
+  --bg-elevated: #111827;
+  --surface: #131b28;
+  --surface-subtle: #182232;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --border: #233044;
+  --border-strong: #334155;
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-soft: rgba(59, 130, 246, 0.15);
+  --on-accent: #ffffff;
+  --code: #0d131f;
+  --critical: #f87171;
+  --critical-soft: rgba(248, 113, 113, 0.14);
+  --high: #fb923c;
+  --high-soft: rgba(251, 146, 60, 0.14);
+  --medium: #fbbf24;
+  --medium-soft: rgba(251, 191, 36, 0.14);
+  --low: #4ade80;
+  --low-soft: rgba(74, 222, 128, 0.14);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0f17;
+    --bg-elevated: #111827;
+    --surface: #131b28;
+    --surface-subtle: #182232;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --border: #233044;
+    --border-strong: #334155;
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-soft: rgba(59, 130, 246, 0.15);
+    --on-accent: #ffffff;
+    --code: #0d131f;
+    --critical: #f87171;
+    --critical-soft: rgba(248, 113, 113, 0.14);
+    --high: #fb923c;
+    --high-soft: rgba(251, 146, 60, 0.14);
+    --medium: #fbbf24;
+    --medium-soft: rgba(251, 191, 36, 0.14);
+    --low: #4ade80;
+    --low-soft: rgba(74, 222, 128, 0.14);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+
+body {
+  background: radial-gradient(900px 360px at 50% -120px, var(--accent-soft), transparent), var(--bg);
+  color: var(--text);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Top App Bar */
+header {
+  height: 58px;
+  flex: none;
+  padding: 0 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.app-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.nav-btn {
+  height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.nav-btn:hover { color: var(--text); background: transparent; }
+.nav-btn.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Split-pane & Full-screen Views */
+.app-view {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.split-view {
+  display: grid;
+  grid-template-columns: minmax(380px, 43%) 1fr;
+  height: 100%;
+  min-height: 0;
+}
+
+.pane-left {
+  border-right: 1px solid var(--border);
+  background: var(--surface-subtle);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.pane-left .editor-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pane-left .dropzone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 200px;
+}
+
+.pane-left textarea {
+  flex: 1;
+  min-height: 200px;
+  resize: none;
+}
+
+.pane-right {
+  padding: 20px 26px 40px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.full-view {
+  height: 100%;
+  overflow-y: auto;
+  padding: 22px 26px 40px;
+}
+
+@media (max-width: 960px) {
+  body { overflow: auto; height: auto; }
+  .split-view { grid-template-columns: 1fr; height: auto; }
+  .pane-left { border-right: none; border-bottom: 1px solid var(--border); overflow: visible; }
+  .pane-left textarea { min-height: 240px; }
+  .pane-right, .full-view { overflow: visible; height: auto; padding: 16px; }
+  header { height: auto; padding: 10px 16px; flex-wrap: wrap; gap: 10px; }
+  .app-nav { order: 3; width: 100%; overflow-x: auto; justify-content: flex-start; }
+}
+
+@media (max-width: 640px) {
+  .pane-left { padding: 12px; }
+  .pane-right, .full-view { padding: 12px 12px 32px; }
+  .score-card { flex-direction: column; align-items: flex-start; }
+  .filter-bar { flex-direction: column; align-items: stretch; }
+  .search-input { width: 100%; min-width: 0; }
+  .controls { flex-direction: column; align-items: stretch; }
+  .control-group { flex: 1 1 auto !important; }
+  #scan { width: 100%; }
+  .toast-wrap { left: 12px; right: 12px; bottom: 12px; }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.logo-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 1px solid var(--border);
+}
+
+.logo-box svg { width: 24px; height: 24px; }
+
+h1 {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.brand p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pill-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+  box-shadow: var(--shadow-sm);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.dot.ok { background: var(--low); box-shadow: 0 0 0 3px var(--low-soft); }
+.dot.warn { background: var(--medium); box-shadow: 0 0 0 3px var(--medium-soft); }
+
+/* Cards & Surfaces */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.editor-card {
+  box-shadow: var(--shadow-md);
+}
+
+.editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.editor-head label {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dropzone {
+  position: relative;
+  border-radius: var(--radius-sm);
+  transition: box-shadow 0.15s ease;
+}
+
+.dropzone.dragover textarea {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+textarea {
+  width: 100%;
+  min-height: 230px;
+  resize: vertical;
+  background: var(--code);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  font: 0.84rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.editor-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Controls & Buttons */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-end;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.control-group {
+  flex: 1 1 200px;
+}
+
+.control-group label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+select {
+  width: 100%;
+  height: 42px;
+  background: var(--code);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0 12px;
+  font: inherit;
+  font-size: 0.875rem;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.toggle-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.toggle-wrap input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  margin: 0;
+}
+
+button, .btn {
+  height: 42px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+button:hover:not(:disabled), .btn:hover {
+  background: var(--surface-subtle);
+  border-color: var(--border-strong);
+}
+
+button:active:not(:disabled), .btn:active {
+  transform: translateY(1px);
+}
+
+button.sm, .btn.sm {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 0.8125rem;
+}
+
+button.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+button.ghost:hover:not(:disabled) {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  padding: 0 22px;
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+button.icon-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Spinner */
+.spin {
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
+
+/* Skeleton loaders */
+.skel {
+  position: relative;
+  overflow: hidden;
+  background: var(--border);
+  border-radius: 8px;
+}
+
+.skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+:root[data-theme="dark"] .skel::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .skel::after {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+  }
+}
+
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel::after { animation: none; }
+}
+
+.skel-line { height: 14px; margin-top: 10px; border-radius: 6px; }
+.skel-line.sm { height: 11px; }
+.skel-line.lg { height: 22px; }
+.skel-ring { width: 108px; height: 108px; border-radius: 50%; flex: none; }
+
+/* Models Accordion */
+details.models-box {
+  margin-top: 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+}
+
+details.models-box summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+details.models-box summary::-webkit-details-marker { display: none; }
+details.models-box .chev { transition: transform 0.18s ease; color: var(--muted); }
+details.models-box[open] .chev { transform: rotate(180deg); }
+
+.model-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.model-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  flex-wrap: wrap;
+}
+
+.model-row strong { font-size: 0.875rem; }
+.model-row .meta { font-size: 0.8125rem; color: var(--muted); margin-left: 6px; }
+
+/* Notices & Alerts */
+.notice {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+  margin-top: 16px;
+  font-size: 0.9rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.notice.error {
+  border-left-color: var(--critical);
+  background: var(--critical-soft);
+}
+
+/* Results & Dashboard */
+#results {
+  margin-top: 28px;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 44px 20px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+  background: var(--surface-subtle);
+}
+
+.empty-state h3 {
+  margin: 0 0 6px;
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 28px 0 12px;
+  flex-wrap: wrap;
+}
+
+.section-head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.dash {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+@media (max-width: 720px) {
+  .dash { grid-template-columns: 1fr; }
+}
+
+.score-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.grade-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.delta-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--low-soft);
+  color: var(--low);
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: 74px 1fr 32px;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.875rem;
+}
+
+.bar span {
+  color: var(--c);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.bar b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  height: 8px;
+  background: var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  width: 0;
+  background: var(--c, var(--accent));
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+/* Severity & Cards */
+.sev { --c: var(--muted); --c-soft: var(--surface-subtle); }
+.sev[data-sev="critical"] { --c: var(--critical); --c-soft: var(--critical-soft); }
+.sev[data-sev="high"] { --c: var(--high); --c-soft: var(--high-soft); }
+.sev[data-sev="medium"] { --c: var(--medium); --c-soft: var(--medium-soft); }
+.sev[data-sev="low"] { --c: var(--low); --c-soft: var(--low-soft); }
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .counts { grid-template-columns: repeat(2, 1fr); }
+}
+
+.count {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--c);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  cursor: pointer;
+  text-align: left;
+  height: auto;
+  display: block;
+  width: 100%;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.count:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.count.active {
+  border-color: var(--c);
+  background: var(--c-soft);
+}
+
+.count strong {
+  display: block;
+  font-size: 1.65rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.count span {
+  color: var(--c);
+  font-weight: 700;
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Filter Bar */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.chip.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+.search-input {
+  height: 34px;
+  min-width: 210px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.84rem;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Finding / Chain / AI Items */
+.item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--c);
+  border-radius: var(--radius-sm);
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-sm);
+}
+
+.item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.item h3 {
+  margin: 0;
+  font-size: 0.975rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.badge {
+  display: inline-block;
+  color: var(--c);
+  background: var(--c-soft);
+  border: 1px solid var(--c);
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+.item p { margin: 8px 0 0; font-size: 0.9rem; }
+.meta { color: var(--muted); font-size: 0.8125rem; }
+
+code, pre {
+  font: 0.8125rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--code);
+  border-radius: 6px;
+}
+
+code { padding: 2px 6px; }
+pre {
+  padding: 12px 14px;
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+}
+
+/* Diff */
+.diff {
+  max-height: 360px;
+  overflow: auto;
+}
+
+.diff .add { color: var(--low); display: block; background: var(--low-soft); margin: 0 -14px; padding: 0 14px; }
+.diff .del { color: var(--critical); display: block; background: var(--critical-soft); margin: 0 -14px; padding: 0 14px; }
+.diff .ctx { display: block; }
+
+.fix-list {
+  margin: 10px 0;
+  padding-left: 20px;
+  font-size: 0.9rem;
+}
+
+.fix-list li { margin-bottom: 4px; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* Tabs for Results */
+.tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+  margin: 24px 0 16px;
+  overflow-x: auto;
+}
+
+.tab {
+  height: 40px;
+  padding: 0 16px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.tab:hover { background: transparent; color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+.tab-badge {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.72rem;
+  color: var(--text);
+}
+
+.hidden { display: none !important; }
+
+.item {
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.item:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.toast-wrap {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 999;
+  pointer-events: none;
+}
+.toast {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+}
+.toast.ok { border-left-color: var(--low); }
+.toast.err { border-left-color: var(--critical); }
+
+footer {
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo-box" aria-hidden="true" style="width:36px;height:36px;border-radius:10px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px">
+        <path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/>
+        <path d="M9 12l2 2 4-4"/>
+      </svg>
+    </div>
+    <div>
+      <h1 style="font-size:1.1rem">AegisAI</h1>
+    </div>
+  </div>
+
+  <nav class="app-nav" aria-label="Workspace views">
+    <button type="button" class="nav-btn active" data-view="scanner">Scanner</button>
+    <button type="button" class="nav-btn" data-view="monitor">Monitor</button>
+    <button type="button" class="nav-btn" data-view="history">History</button>
+    <button type="button" class="nav-btn" id="open-ai-btn" title="Open AI Assistant window">AI Assistant</button>
+  </nav>
+
+  <div class="header-actions">
+    <div id="ollama-pill" class="pill-status" title="Local Ollama model status">
+      <span class="dot" id="ollama-dot"></span>
+      <span id="ollama-text">Connecting</span>
+    </div>
+    <button type="button" id="theme-btn" class="icon-btn" aria-label="Toggle color theme" title="Toggle light/dark theme">
+      <svg id="theme-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+      </svg>
+    </button>
+  </div>
+</header>
+<main>
+<div id="view-scanner" class="app-view split-view">
+<div class="pane-left">
+<section class="card editor-card" aria-labelledby="in">
+  <div class="editor-head">
+    <label for="compose" id="in">Compose, Dockerfile, K8s, or .env</label>
+    <div class="toolbar">
+      <button type="button" id="example" class="sm">Sample</button>
+      <label class="btn sm" for="file">Open<input id="file" type="file" accept=".yml,.yaml,.env,.dockerfile,Dockerfile*" hidden></label>
+      <button type="button" id="folder-btn" class="sm">Folder</button>
+      <button type="button" id="watch-btn" class="sm hidden" title="Auto-rescan when the file is saved on disk">Watch</button>
+      <button type="button" id="live-btn" class="sm" title="Scan running Docker containers">Running containers</button>
+      <input id="folder" type="file" webkitdirectory hidden>
+      <button type="button" id="clear" class="sm ghost hidden">Clear</button>
+    </div>
+  </div>
+
+  <div class="dropzone" id="dropzone">
+    <textarea id="compose" spellcheck="false" placeholder="Paste or drop a docker-compose.yml file here...&#10;&#10;services:&#10;  web:&#10;    image: nginx:latest"></textarea>
+  </div>
+
+  <div class="editor-meta">
+    <span id="line-info">0 lines · Drag &amp; drop a .yml/.yaml file</span>
+    <span>Shortcut: <code>Ctrl+Enter</code> to scan</span>
+  </div>
+
+  <div class="controls">
+    <div class="control-group">
+      <label class="toggle-wrap" for="ai">
+        <input type="checkbox" id="ai" checked>
+        <span>AI analysis (local Ollama)</span>
+      </label>
+    </div>
+    <div class="control-group">
+      <label for="model">Local model</label>
+      <select id="model"></select>
+    </div>
+    <div class="control-group" style="flex:0 1 130px">
+      <label for="profile">Profile</label>
+      <select id="profile">
+        <option value="prod">Prod (strict)</option>
+        <option value="dev">Dev (quiet)</option>
+      </select>
+    </div>
+    <button type="button" id="scan" class="primary">Scan</button>
+  </div>
+
+  <div class="controls" style="margin-top:12px;padding-top:12px">
+    <div style="flex:1 1 320px;display:flex;gap:8px;align-items:center">
+      <select id="voice-lang" style="width:74px;flex:none" aria-label="Voice language">
+        <option value="en-US">EN</option>
+        <option value="fr-FR">FR</option>
+        <option value="ar-TN">TN</option>
+      </select>
+      <button type="button" id="mic-btn" class="sm" title="Speak a command in English, French, or Tunisian">Mic</button>
+      <input type="text" id="cmd-input" class="search-input" style="flex:1;border-radius:var(--radius-sm);height:42px" placeholder="Voice or text command (EN / FR / TN): e.g. 'Create a hardened redis service'...">
+      <button type="button" id="cmd-run" class="sm">Apply AI</button>
+    </div>
+  </div>
+  <div id="cmd-preview" style="margin-top:10px"></div>
+
+  <details id="models" class="models-box"></details>
+</section>
+</div>
+
+<div class="pane-right">
+<div id="status" role="status" aria-live="polite"></div>
+<div id="error" role="alert"></div>
+
+<div id="results" aria-live="polite" style="margin-top:0">
+  <div class="empty-state">
+    <h3>Ready to scan</h3>
+    <p>Paste a Compose file or Dockerfile, drop a file on the left, or pick a project folder.</p>
+  </div>
+</div>
+</div>
+</div>
+
+<div id="view-monitor" class="app-view full-view hidden">
+<section id="monitor-sec" class="card" aria-labelledby="mon-title" style="max-width:1180px;margin:0 auto">
+  <div class="editor-head" style="margin-bottom:10px">
+    <h2 id="mon-title" style="margin:0;font-size:1.05rem">Container Monitor (Ports, Executor &amp; Debit)</h2>
+    <div class="toolbar">
+      <label class="toggle-wrap" style="height:34px;font-size:.8rem;padding:0 10px" for="mon-auto">
+        <input type="checkbox" id="mon-auto" style="width:15px;height:15px">
+        <span>Auto (5s)</span>
+      </label>
+      <button type="button" id="mon-refresh" class="sm">Refresh</button>
+    </div>
+  </div>
+  <div id="monitor-list" class="meta">Click Refresh to inspect running containers, ports, author, executor, and resource debit.</div>
+  <div id="monitor-detail" style="margin-top:12px"></div>
+</section>
+</div>
+
+<div id="view-history" class="app-view full-view hidden">
+<section id="history-sec" class="card" aria-labelledby="hist-title" style="max-width:1180px;margin:0 auto">
+  <div class="editor-head" style="margin-bottom:8px">
+    <h2 id="hist-title" style="margin:0;font-size:1.05rem">Recent Scans</h2>
+    <button type="button" id="clear-history" class="sm ghost">Clear history</button>
+  </div>
+  <div id="history-list" class="meta">No scans recorded yet.</div>
+</section>
+</div>
+</main>
+<div id="toasts" class="toast-wrap" aria-live="polite"></div>
+
+<script src="/vendor/anime.umd.min.js"></script>
+<script>
+const EXAMPLE = `services:
+  web:
+    image: nginx:latest
+    ports:
+      - "8080:80"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+  db:
+    image: postgres:16
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_PASSWORD: admin123
+  worker:
+    image: alpine:3.20
+    command: sleep infinity
+    privileged: true
+    network_mode: host
+    cap_add:
+      - SYS_ADMIN
+`;
+
+const $ = (id) => document.getElementById(id);
+
+// All dynamic text goes through append() as text nodes, never innerHTML.
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'sev') e.dataset.sev = v;
+    else if (k === 'onClick') e.addEventListener('click', v);
+    else e.setAttribute(k, v);
+  }
+  e.append(...kids);
+  return e;
+}
+
+// ---- Theme toggle ----
+function initTheme() {
+  const saved = localStorage.getItem('aegis_theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.dataset.theme = saved;
+  }
+  $('theme-btn').addEventListener('click', () => {
+    const isDark = document.documentElement.dataset.theme === 'dark' ||
+      (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+    const next = isDark ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem('aegis_theme', next);
+  });
+}
+initTheme();
+
+// ---- Editor helpers ----
+function updateEditorMeta() {
+  const val = $('compose').value;
+  localStorage.setItem('aegisai_compose_draft', val);
+  const lines = val ? val.split('\n').length : 0;
+  $('line-info').textContent = `${lines} ${lines === 1 ? 'line' : 'lines'} · Drag & drop a .yml/.yaml file`;
+  $('clear').classList.toggle('hidden', !val.length);
+}
+
+const savedDraft = localStorage.getItem('aegisai_compose_draft');
+if (savedDraft && !$('compose').value) {
+  $('compose').value = savedDraft;
+  updateEditorMeta();
+}
+window.addEventListener('storage', (e) => {
+  if (e.key === 'aegisai_compose_draft' && e.newValue !== null && e.newValue !== $('compose').value) {
+    $('compose').value = e.newValue;
+    updateEditorMeta();
+  }
+});
+
+$('open-ai-btn').addEventListener('click', () => {
+  localStorage.setItem('aegisai_compose_draft', $('compose').value);
+  if (window.pywebview?.api?.open_ai_window) {
+    window.pywebview.api.open_ai_window();
+  } else {
+    window.open('/ai', 'aegisai_assistant');
+  }
+});
+
+// ---- App View Switcher ----
+document.querySelectorAll('.nav-btn[data-view]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.view;
+    document.querySelectorAll('.nav-btn[data-view]').forEach((b) => b.classList.toggle('active', b === btn));
+    ['scanner', 'monitor', 'history'].forEach((v) => {
+      const el = $('view-' + v);
+      if (!el) return;
+      el.classList.toggle('hidden', v !== target);
+    });
+    if (target === 'monitor') loadTelemetry();
+    if (target === 'history') loadHistory();
+  });
+});
+
+$('compose').addEventListener('input', updateEditorMeta);
+$('clear').addEventListener('click', () => {
+  $('compose').value = '';
+  updateEditorMeta();
+  showError('');
+  $('compose').focus();
+});
+
+$('ai').addEventListener('change', () => {
+  const sel = $('model');
+  sel.disabled = !$('ai').checked || !sel.options.length;
+});
+
+// Drag and drop
+const dz = $('dropzone');
+['dragenter', 'dragover'].forEach((ev) => {
+  dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+});
+['dragleave', 'drop'].forEach((ev) => {
+  dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('dragover'); });
+});
+dz.addEventListener('drop', async (e) => {
+  const f = e.dataTransfer?.files?.[0];
+  if (f) {
+    $('compose').value = await f.text();
+    updateEditorMeta();
+    showError('');
+  }
+});
+
+// ---- Scan state ----
+let lastData = null;
+let activeSeverity = 'all';
+let activeService = 'all';
+let searchQuery = '';
+let activeTab = 'findings';
+
+function getIgnoredIds() {
+  try { return JSON.parse(localStorage.getItem('aegisai_ignored') || '[]'); }
+  catch { return []; }
+}
+function ignoreFindingId(id) {
+  const cur = new Set(getIgnoredIds());
+  cur.add(id);
+  localStorage.setItem('aegisai_ignored', JSON.stringify([...cur]));
+}
+function resetIgnoredIds() {
+  localStorage.removeItem('aegisai_ignored');
+}
+
+function setBusy(busy) {
+  const b = $('scan');
+  b.disabled = busy;
+  b.replaceChildren(...(busy
+    ? [h('span', { class: 'spin', 'aria-hidden': 'true' }), 'Scanning...']
+    : ['Scan Compose']));
+  $('status').replaceChildren(busy
+    ? h('div', { class: 'notice' }, $('ai').checked
+      ? 'Running rule checks and local AI analysis (this can take a minute on CPU)...'
+      : 'Running deterministic rule checks...')
+    : '');
+}
+
+function showError(msg) {
+  $('error').replaceChildren(msg ? h('div', { class: 'notice error' }, msg) : '');
+}
+
+function toast(msg, kind = 'ok') {
+  const wrap = $('toasts');
+  if (!wrap) return;
+  const el = h('div', { class: `toast ${kind}` }, msg);
+  wrap.append(el);
+  const A = window.anime;
+  if (A && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    A.animate(el, { opacity: [0, 1], translateY: [10, 0], duration: 240, ease: 'outQuad' });
+  }
+  setTimeout(() => el.remove(), 2600);
+}
+
+function skelBox(w, cls = 'skel-line') {
+  const el = h('div', { class: `skel ${cls}` });
+  if (w) el.style.width = w;
+  return el;
+}
+
+function showResultsSkeleton() {
+  const counts = h('div', { class: 'counts' }, ...[0, 1, 2, 3].map(() =>
+    h('div', { class: 'count' }, skelBox('44px', 'skel-line lg'), skelBox('68px', 'skel-line sm'))));
+  const dash = h('div', { class: 'dash' },
+    h('div', { class: 'card score-card' }, h('div', { class: 'skel skel-ring' }),
+      h('div', { style: 'flex:1' }, skelBox('90px', 'skel-line lg'), skelBox('100%', 'skel-line sm'), skelBox('75%', 'skel-line sm'))),
+    h('div', { class: 'card bars' }, ...[0, 1, 2, 3].map(() => skelBox('100%', 'skel-line'))));
+  const items = [0, 1, 2].map(() =>
+    h('div', { class: 'item' },
+      skelBox('55%', 'skel-line lg'),
+      skelBox('35%', 'skel-line sm'),
+      skelBox('90%', 'skel-line'),
+      skelBox('70%', 'skel-line sm')));
+  $('results').replaceChildren(counts, dash, h('div', { style: 'margin-top:20px' }, ...items));
+}
+
+function aiSkeletonPanel() {
+  return h('div', {},
+    h('div', { class: 'card', style: 'margin-bottom:14px' },
+      skelBox('110px', 'skel-line lg'),
+      skelBox('95%', 'skel-line'),
+      skelBox('78%', 'skel-line sm')),
+    ...[0, 1].map(() =>
+      h('div', { class: 'item' },
+        skelBox('45%', 'skel-line lg'),
+        skelBox('88%', 'skel-line'),
+        skelBox('65%', 'skel-line sm'))));
+}
+
+function sevColorVar(score) {
+  if (score >= 85) return 'var(--low)';
+  if (score >= 65) return 'var(--medium)';
+  if (score >= 40) return 'var(--high)';
+  return 'var(--critical)';
+}
+
+// ---- Charts ----
+const RING = 326.7; // 2 * pi * 52
+function scoreCard(r, fix) {
+  const s = Number(r.score) || 0;
+  const g = 'ABCDF'.includes(r.grade) ? r.grade : '?';
+  const stroke = sevColorVar(s);
+  const box = h('div', { class: 'card score-card' });
+  // Only numbers, a whitelisted grade letter, and a CSS variable are interpolated here.
+  box.innerHTML = `<svg viewBox="0 0 120 120" width="108" height="108" role="img" aria-label="Security score ${s} out of 100, grade ${g}"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--border)" stroke-width="10"/><circle id="ringfill" cx="60" cy="60" r="52" fill="none" stroke="${stroke}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${RING}" stroke-dashoffset="${RING * (1 - s / 100)}" transform="rotate(-90 60 60)"/><text id="ringnum" x="60" y="67" text-anchor="middle" font-size="28" font-weight="700" fill="currentColor">${s}</text></svg>`;
+  const info = h('div', {},
+    h('div', { class: 'grade-badge' }, `Grade ${g}`),
+    h('p', { class: 'meta', style: 'margin:6px 0 0' }, 'Out of 100. Critical -25, High -12, Medium -5, Low -1.'));
+  if (fix && fix.risk_after && fix.risk_after.score > s) {
+    info.firstChild.append(' ', h('span', { class: 'delta-pill' }, `Hardened: ${fix.risk_after.score} (${fix.risk_after.grade})`));
+  }
+  box.append(info);
+  return box;
+}
+
+function bars(counts) {
+  const max = Math.max(1, ...Object.values(counts));
+  const box = h('div', { class: 'card bars' });
+  for (const s of ['critical', 'high', 'medium', 'low']) {
+    const fill = h('div', { class: 'fill' });
+    fill.style.width = Math.round((counts[s] / max) * 100) + '%';
+    box.append(h('div', { class: 'bar sev', sev: s },
+      h('span', {}, s),
+      h('div', { class: 'track' }, fill),
+      h('b', {}, String(counts[s]))));
+  }
+  return box;
+}
+
+function animateIn() {
+  const A = window.anime;
+  if (!A || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const num = $('ringnum'), ring = $('ringfill');
+  if (num && ring) {
+    const s = Number(num.textContent), o = { v: 0 };
+    A.animate(ring, { strokeDashoffset: [RING, RING * (1 - s / 100)], duration: 950, ease: 'outExpo' });
+    A.animate(o, { v: s, duration: 950, ease: 'outExpo', onUpdate: () => { num.textContent = Math.round(o.v); } });
+  }
+  document.querySelectorAll('#results .fill').forEach((el, i) =>
+    A.animate(el, { width: ['0%', el.style.width], duration: 700, delay: i * 60, ease: 'outQuart' }));
+  A.animate('#results .count, #results .item', { opacity: [0, 1], translateY: [8, 0], delay: A.stagger(35), duration: 400, ease: 'outQuad' });
+}
+
+// ---- Render sections ----
+function renderFindingsList(container, findings) {
+  container.replaceChildren();
+  const q = searchQuery.trim().toLowerCase();
+  const filtered = findings.filter((f) => {
+    if (activeSeverity !== 'all' && f.severity !== activeSeverity) return false;
+    if (activeService !== 'all' && f.service !== activeService) return false;
+    if (!q) return true;
+    return [f.title, f.service, f.id, f.evidence, f.remediation].some((v) => String(v || '').toLowerCase().includes(q));
+  });
+
+  if (!findings.length) {
+    container.append(h('div', { class: 'notice' }, 'No findings! This Compose file passes all deterministic security checks.'));
+    return;
+  }
+  if (!filtered.length) {
+    container.append(h('div', { class: 'empty-state' },
+      h('h3', {}, 'No matching findings'),
+      h('p', {}, 'Try clearing the severity filter or search query.')));
+    return;
+  }
+
+  for (const f of filtered) {
+    const ignBtn = h('button', {
+      type: 'button',
+      class: 'sm ghost',
+      title: 'Mute this finding in future scans',
+      onClick: () => { ignoreFindingId(f.id); toast(`Ignored ${f.id}`); scan(); }
+    }, 'Ignore');
+    container.append(h('div', { class: 'item sev', sev: f.severity },
+      h('div', { class: 'item-head' },
+        h('h3', {}, h('span', { class: 'badge' }, f.severity), f.title),
+        h('div', { class: 'toolbar' }, h('span', { class: 'meta' }, h('code', {}, f.id)), ignBtn)),
+      h('p', { class: 'meta' }, 'Service ', h('code', {}, f.service), ' · ', f.standard_ref),
+      h('p', {}, h('strong', {}, 'Evidence: '), h('code', {}, f.evidence)),
+      h('p', {}, h('strong', {}, 'Remediation: '), f.remediation)));
+  }
+}
+
+function fixSection(f, before) {
+  const diff = h('pre', { class: 'diff', tabindex: '0', 'aria-label': 'Differences between original and hardened file' });
+  for (const line of f.diff.split('\n')) {
+    const cls = line.startsWith('+') && !line.startsWith('+++') ? 'add'
+      : line.startsWith('-') && !line.startsWith('---') ? 'del' : 'ctx';
+    diff.append(h('span', { class: cls }, line));
+  }
+  const copy = h('button', { type: 'button' }, 'Copy hardened YAML');
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(f.yaml); copy.textContent = 'Copied!'; }
+    catch { copy.textContent = 'Copy failed'; }
+    setTimeout(() => { copy.textContent = 'Copy hardened YAML'; }, 1800);
+  });
+  const dl = h('button', { type: 'button', class: 'primary' }, window.pywebview?.api ? 'Save hardened file...' : 'Download hardened file');
+  dl.addEventListener('click', async () => {
+    if (window.pywebview?.api?.save_hardened) {
+      const res = await window.pywebview.api.save_hardened(f.yaml, 'docker-compose.hardened.yml');
+      if (res?.saved) {
+        dl.textContent = res.backup ? 'Saved (backup created)' : 'Saved!';
+        setTimeout(() => { dl.textContent = 'Save hardened file...'; }, 2200);
+      }
+      return;
+    }
+    const a = h('a', { href: URL.createObjectURL(new Blob([f.yaml], { type: 'text/yaml' })), download: 'docker-compose.hardened.yml' });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  const sbxOut = h('div', { style: 'margin-top:12px' });
+  const runSbx = async (start) => {
+    sbxOut.replaceChildren(h('div', { class: 'card' },
+      skelBox(start ? '60%' : '45%', 'skel-line'),
+      skelBox('80%', 'skel-line sm')));
+    try {
+      const r = await fetch('/api/sandbox', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ compose: f.yaml, start }),
+      });
+      const res = await r.json();
+      if (!res.docker_available) {
+        sbxOut.replaceChildren(h('div', { class: 'notice' }, res.error || 'Docker CLI unavailable.'));
+      } else if (!res.valid) {
+        sbxOut.replaceChildren(h('div', { class: 'notice error' }, 'Compose validation failed: ' + (res.error || 'invalid config')));
+      } else if (!start) {
+        sbxOut.replaceChildren(h('div', { class: 'notice' }, 'Sandbox check passed: hardened YAML is valid Docker Compose configuration.'));
+      } else if (res.started) {
+        sbxOut.replaceChildren(h('div', { class: 'notice' }, 'Sandbox test passed: containers started in isolated project and cleaned up.'));
+      } else {
+        sbxOut.replaceChildren(h('div', { class: 'notice error' }, 'Sandbox startup failed: ' + (res.output || res.error || 'unknown error')));
+      }
+    } catch (e) {
+      sbxOut.replaceChildren(h('div', { class: 'notice error' }, e.message));
+    }
+  };
+  const valBtn = h('button', { type: 'button' }, 'Check syntax');
+  valBtn.addEventListener('click', () => runSbx(false));
+  const sbxBtn = h('button', { type: 'button' }, 'Dry-run stack');
+  sbxBtn.addEventListener('click', () => runSbx(true));
+
+  return h('div', {},
+    h('div', { class: 'notice' },
+      h('strong', {}, `Score ${before.score} to ${f.risk_after.score} (Grade ${f.risk_after.grade}). `),
+      `${f.applied.length} automatic fixes applied and verified by re-scan. ${f.remaining} findings still need manual review (non-root user, secrets, image tags).`),
+    h('ul', { class: 'fix-list' }, ...f.applied.map((a) => h('li', {}, a))),
+    h('p', { class: 'meta' }, 'Review before deploying: removing a mount or binding a port to 127.0.0.1 can change app behavior. Comments are not preserved.'),
+    diff,
+    h('div', { class: 'actions' }, dl, copy, valBtn, sbxBtn),
+    sbxOut);
+}
+
+function render(d) {
+  lastData = d;
+  activeSeverity = 'all';
+  activeService = 'all';
+  searchQuery = '';
+  const out = $('results');
+  out.replaceChildren();
+
+  const dlBlob = (text, name, type) => {
+    const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const exportMdBtn = h('button', { type: 'button', class: 'sm' }, 'Markdown');
+  exportMdBtn.addEventListener('click', () => dlBlob(d.markdown || '', 'aegisai-report.md', 'text/markdown'));
+  const exportPdfBtn = h('button', { type: 'button', class: 'sm' }, 'PDF');
+  exportPdfBtn.addEventListener('click', async () => {
+    exportPdfBtn.disabled = true;
+    try {
+      const r = await fetch('/api/export-pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source: d.source, services: d.services, findings: d.findings, ai: d.ai }),
+      });
+      if (!r.ok) throw new Error('PDF export failed');
+      const blob = await r.blob();
+      const a = h('a', { href: URL.createObjectURL(blob), download: 'aegisai-report.pdf' });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch (e) { showError(e.message); }
+    finally { exportPdfBtn.disabled = false; }
+  });
+  const exportSarifBtn = h('button', { type: 'button', class: 'sm' }, 'SARIF');
+  exportSarifBtn.addEventListener('click', () => dlBlob(d.sarif || '{}', 'aegisai.sarif.json', 'application/sarif+json'));
+  const exportJsonBtn = h('button', { type: 'button', class: 'sm' }, 'JSON');
+  exportJsonBtn.addEventListener('click', () => dlBlob(JSON.stringify(d, null, 2), 'aegisai-report.json', 'application/json'));
+
+  const cveBox = h('div', { style: 'margin-top:12px' });
+  const cveBtn = h('button', { type: 'button', class: 'sm' }, 'Image CVEs');
+  cveBtn.addEventListener('click', async () => {
+    cveBtn.disabled = true;
+    cveBox.replaceChildren(h('div', { class: 'card' }, skelBox('55%', 'skel-line'), skelBox('80%', 'skel-line sm')));
+    try {
+      const r = await fetch('/api/cve-scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ images: d.images || [] }),
+      });
+      const res = await r.json();
+      if (!res.available) {
+        cveBox.replaceChildren(h('div', { class: 'notice' }, res.error));
+      } else {
+        const list = h('div', { class: 'model-list' }, ...res.results.map((ir) =>
+          h('div', { class: 'model-row' },
+            h('div', {},
+              h('strong', {}, ir.image),
+              ir.error ? h('span', { class: 'meta' }, ' · ' + ir.error)
+                : h('span', { class: 'meta' }, ` · ${ir.count} HIGH/CRITICAL CVE(s)` + (ir.cves?.length ? ': ' + ir.cves.slice(0, 4).map((c) => `${c.id} (${c.pkg})`).join(', ') : ''))),
+            h('span', { class: 'badge sev', sev: ir.count ? 'high' : 'low' }, ir.count ? `${ir.count} CVEs` : 'Clean'))));
+        cveBox.replaceChildren(h('div', { class: 'card' }, h('strong', {}, 'Image CVE Scan (Trivy)'), list));
+      }
+    } catch (e) {
+      cveBox.replaceChildren(h('div', { class: 'notice error' }, e.message));
+    } finally {
+      cveBtn.disabled = false;
+    }
+  });
+
+  const resetIgnBtn = d.ignored_count ? h('button', {
+    type: 'button', class: 'sm ghost',
+    onClick: () => { resetIgnoredIds(); scan(); }
+  }, `Reset ${d.ignored_count} ignored`) : '';
+
+  out.append(h('div', { class: 'section-head' },
+    h('h2', {}, d.source ? `Results · ${d.source}` : 'Results'),
+    h('div', { class: 'toolbar' },
+      h('span', { class: 'meta' }, `${d.services} ${d.services === 1 ? 'service' : 'services'} · ${d.findings.length} ${d.findings.length === 1 ? 'finding' : 'findings'}`),
+      resetIgnBtn,
+      (d.images && d.images.length) ? cveBtn : '',
+      exportPdfBtn,
+      exportMdBtn,
+      exportSarifBtn,
+      exportJsonBtn)));
+  out.append(cveBox);
+
+  const counts = h('div', { class: 'counts' });
+  const countButtons = {};
+  for (const s of ['critical', 'high', 'medium', 'low']) {
+    const btn = h('button', {
+      type: 'button',
+      class: 'count sev',
+      sev: s,
+      title: `Filter by ${s} findings`,
+      onClick: () => {
+        activeSeverity = activeSeverity === s ? 'all' : s;
+        activeTab = 'findings';
+        syncResultsUI();
+      }
+    }, h('strong', {}, String(d.counts[s])), h('span', {}, s));
+    countButtons[s] = btn;
+    counts.append(btn);
+  }
+  out.append(counts);
+  out.append(h('div', { class: 'dash' }, scoreCard(d.risk, d.fix), bars(d.counts)));
+  if (d.blast_radius) {
+    const br = d.blast_radius;
+    const impacts = [
+      ['Host access', br.host_escape, 'critical'],
+      ['Secrets', br.credential_theft, 'high'],
+      ['Network', br.network_pivot, 'high'],
+      ['Root user', br.root_execution, 'medium'],
+    ];
+    out.append(h('div', { class: 'card', style: 'margin-top:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px' },
+      h('strong', { style: 'font-size:.9rem' }, 'If compromised'),
+      h('div', { class: 'chips' }, ...impacts.map(([lbl, hit, sev]) =>
+        h('span', { class: 'badge sev', sev: hit ? sev : 'low' }, `${lbl}: ${hit ? 'at risk' : 'isolated'}`)))));
+  }
+
+  // Tabs
+  const aiPending = Boolean(d._aiPending);
+  const tabsDef = [
+    { id: 'findings', label: 'Findings', count: d.findings.length },
+    ...(d.chains.length ? [{ id: 'chains', label: 'Attack Paths', count: d.chains.length }] : []),
+    ...(d.ai || d.ai_error || aiPending ? [{ id: 'ai', label: 'AI Notes', count: aiPending ? '...' : (d.ai ? d.ai.priorities.length : '!') }] : []),
+    ...(d.fix ? [{ id: 'fix', label: 'Hardened YAML', count: d.fix.applied.length }] : []),
+  ];
+  if (!tabsDef.some((t) => t.id === activeTab)) activeTab = 'findings';
+
+  const tabBar = h('div', { class: 'tabs', role: 'tablist' });
+  const tabPanels = {};
+  const tabBtns = {};
+
+  for (const t of tabsDef) {
+    const btn = h('button', {
+      type: 'button',
+      role: 'tab',
+      class: 'tab' + (t.id === activeTab ? ' active' : ''),
+      onClick: () => { activeTab = t.id; syncResultsUI(); }
+    }, t.label, h('span', { class: 'tab-badge' }, String(t.count)));
+    tabBtns[t.id] = btn;
+    tabBar.append(btn);
+    tabPanels[t.id] = h('div', { class: t.id === activeTab ? '' : 'hidden' });
+  }
+  out.append(tabBar);
+
+  // Findings panel
+  const filterBar = h('div', { class: 'filter-bar' });
+  const chipsWrap = h('div', { class: 'chips' });
+  const chipBtns = {};
+  for (const s of ['all', 'critical', 'high', 'medium', 'low']) {
+    const c = h('button', {
+      type: 'button',
+      class: 'chip' + (s === 'all' ? ' active' : ''),
+      onClick: () => { activeSeverity = s; syncResultsUI(); }
+    }, s === 'all' ? `All (${d.findings.length})` : `${s[0].toUpperCase() + s.slice(1)} (${d.counts[s]})`);
+    chipBtns[s] = c;
+    chipsWrap.append(c);
+  }
+  const searchBox = h('input', { type: 'search', class: 'search-input', placeholder: 'Filter by service, rule, or text...' });
+  searchBox.addEventListener('input', () => { searchQuery = searchBox.value; renderFindingsList(findingsWrap, d.findings); });
+  filterBar.append(chipsWrap, searchBox);
+
+  const findingsWrap = h('div');
+  renderFindingsList(findingsWrap, d.findings);
+
+  const svcCounts = {};
+  for (const f of d.findings) svcCounts[f.service] = (svcCounts[f.service] || 0) + 1;
+  const svcNames = Object.keys(svcCounts);
+  const svcBtns = {};
+  const svcBar = h('div', { class: 'chips', style: 'margin-bottom:12px' });
+  if (svcNames.length > 1) {
+    for (const name of ['all', ...svcNames]) {
+      const sb = h('button', {
+        type: 'button',
+        class: 'chip' + (name === 'all' ? ' active' : ''),
+        onClick: () => { activeService = name; syncResultsUI(); }
+      }, name === 'all' ? 'All services' : `${name} (${svcCounts[name]})`);
+      svcBtns[name] = sb;
+      svcBar.append(sb);
+    }
+    tabPanels.findings.append(filterBar, svcBar, findingsWrap);
+  } else {
+    tabPanels.findings.append(filterBar, findingsWrap);
+  }
+
+  // Attack paths panel
+  if (tabPanels.chains) {
+    for (const c of d.chains) {
+      tabPanels.chains.append(h('div', { class: 'item sev', sev: c.severity },
+        h('h3', {}, h('span', { class: 'badge' }, c.severity), c.title),
+        h('p', {}, c.explanation),
+        h('p', { class: 'meta' }, 'Service ', h('code', {}, c.service), ' · Rules ', h('code', {}, c.finding_ids.join(', ')))));
+    }
+  }
+
+  // AI panel
+  if (tabPanels.ai) {
+    if (aiPending && !d.ai && !d.ai_error) {
+      tabPanels.ai.append(aiSkeletonPanel());
+    } else if (d.ai) {
+      tabPanels.ai.append(h('div', { class: 'card', style: 'margin-bottom:14px' },
+        h('strong', {}, 'Summary'),
+        h('p', { style: 'margin:6px 0 0' }, d.ai.summary)));
+      if (d.ai.trace && d.ai.trace.length) {
+        const steps = h('div', { class: 'model-list' }, ...d.ai.trace.map((st) =>
+          h('div', { class: 'model-row' },
+            h('span', {}, h('strong', {}, `Step ${st.step}: `), h('code', {}, st.tool)),
+            h('span', { class: 'meta' }, st.summary || ''))));
+        tabPanels.ai.append(h('div', { class: 'card', style: 'margin-bottom:14px' },
+          h('strong', {}, 'Agent investigation'),
+          steps));
+      }
+      if (d.ai.trace && d.ai.trace.length) {
+        tabPanels.ai.append(h('details', { class: 'card', style: 'margin-bottom:14px' },
+          h('summary', {}, `How the agent worked (${d.ai.trace.length} steps)`),
+          h('ol', { style: 'margin:8px 0 0;padding-left:20px' },
+            ...d.ai.trace.map((t) => h('li', {}, h('code', {}, t.tool), ' ', t.summary)))));
+      }
+      if (!d.ai.priorities.length) {
+        tabPanels.ai.append(h('p', { class: 'meta' }, 'The model returned no usable priorities.'));
+      }
+      d.ai.priorities.forEach((p, i) => {
+        const copyFix = h('button', { type: 'button', class: 'sm' }, 'Copy fix');
+        copyFix.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(p.fix); copyFix.textContent = 'Copied!'; } catch { copyFix.textContent = 'Failed'; }
+          setTimeout(() => { copyFix.textContent = 'Copy fix'; }, 1500);
+        });
+        tabPanels.ai.append(h('div', { class: 'item sev', sev: p.risk },
+          h('div', { class: 'item-head' },
+            h('h3', {}, h('span', { class: 'badge' }, p.risk), `Priority ${i + 1} `, h('code', {}, p.finding_ids.join(', '))),
+            copyFix),
+          h('p', {}, h('strong', {}, 'Why it matters: '), p.why),
+          h('pre', {}, p.fix)));
+      });
+    } else if (d.ai_error) {
+      tabPanels.ai.append(h('div', { class: 'notice' }, 'AI analysis skipped: ' + d.ai_error));
+    }
+  }
+
+  // Fix panel
+  if (tabPanels.fix) {
+    tabPanels.fix.append(fixSection(d.fix, d.risk));
+  }
+
+  for (const id of Object.keys(tabPanels)) out.append(tabPanels[id]);
+
+  function syncResultsUI() {
+    for (const [id, btn] of Object.entries(tabBtns)) {
+      btn.classList.toggle('active', id === activeTab);
+      tabPanels[id].classList.toggle('hidden', id !== activeTab);
+    }
+    const activePanel = tabPanels[activeTab];
+    if (activePanel && window.anime && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      window.anime.animate(activePanel, { opacity: [0, 1], translateY: [6, 0], duration: 240, ease: 'outQuad' });
+    }
+    for (const [s, btn] of Object.entries(countButtons)) {
+      btn.classList.toggle('active', activeSeverity === s);
+    }
+    for (const [s, btn] of Object.entries(chipBtns)) {
+      btn.classList.toggle('active', activeSeverity === s);
+    }
+    for (const [name, btn] of Object.entries(svcBtns)) {
+      btn.classList.toggle('active', activeService === name);
+    }
+    renderFindingsList(findingsWrap, d.findings);
+  }
+
+  animateIn();
+}
+
+async function scan() {
+  showError('');
+  const compose = $('compose').value.trim();
+  if (!compose) { showError('Paste a Compose file first.'); $('compose').focus(); return; }
+  setBusy(true);
+  showResultsSkeleton();
+  try {
+    const r = await fetch('/api/scan-stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        compose,
+        ai: $('ai').checked,
+        model: $('model').value.trim(),
+        profile: $('profile').value,
+        ignored: getIgnoredIds(),
+      }),
+    });
+    if (!r.ok) {
+      const err = await r.json();
+      throw new Error(err.error || 'HTTP ' + r.status);
+    }
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    let latest = null;
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const ln of lines.filter((x) => x.trim())) {
+        const msg = JSON.parse(ln);
+        if (msg.type === 'rules') {
+          latest = { ...msg.data, _aiPending: $('ai').checked };
+          render(latest);
+          loadHistory();
+          if ($('ai').checked) {
+            $('status').replaceChildren(h('div', { class: 'notice' }, 'Rule checks complete. Waiting for local AI analysis...'));
+          }
+        } else if (msg.type === 'ai' && latest) {
+          latest._aiPending = false;
+          latest.ai = msg.ai;
+          latest.ai_error = msg.ai_error;
+          latest.markdown = msg.markdown || latest.markdown;
+          render(latest);
+        }
+      }
+    }
+  } catch (e) {
+    showError(e instanceof TypeError ? 'Cannot reach the AegisAI server. Is "aegisai ui" still running?' : e.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+// ---- Workspace folder scan ----
+function renderWorkspace(ws) {
+  const out = $('results');
+  out.replaceChildren();
+  out.append(h('div', { class: 'section-head' },
+    h('h2', {}, 'Project Scan'),
+    h('span', { class: 'meta' }, `${ws.files_scanned} file(s) · ${ws.services} services`)));
+
+  const counts = h('div', { class: 'counts' });
+  for (const s of ['critical', 'high', 'medium', 'low']) {
+    counts.append(h('div', { class: 'count sev', sev: s }, h('strong', {}, String(ws.counts[s])), h('span', {}, s)));
+  }
+  out.append(counts, h('div', { class: 'dash' }, scoreCard(ws.risk, null), bars(ws.counts)));
+
+  out.append(h('div', { class: 'section-head' }, h('h2', {}, 'Scanned Files')));
+  for (const f of ws.files) {
+    const inspectBtn = h('button', { type: 'button', class: 'sm' }, 'Inspect file');
+    inspectBtn.addEventListener('click', () => {
+      render({ ...f, source: f.path, ai: null, ai_error: null });
+      window.scrollTo({ top: $('results').offsetTop - 16, behavior: 'smooth' });
+    });
+    const worst = f.counts.critical ? 'critical' : f.counts.high ? 'high' : f.counts.medium ? 'medium' : 'low';
+    out.append(h('div', { class: 'item sev', sev: worst },
+      h('div', { class: 'item-head' },
+        h('h3', {}, h('span', { class: 'badge' }, `Grade ${f.risk.grade} (${f.risk.score})`), f.path),
+        inspectBtn),
+      h('p', { class: 'meta' }, `${f.services} service(s) · ${f.findings.length} finding(s) · Critical ${f.counts.critical}, High ${f.counts.high}, Medium ${f.counts.medium}, Low ${f.counts.low}`)));
+  }
+  animateIn();
+}
+
+async function scanWorkspaceFiles(files) {
+  showError('');
+  if (!files.length) { showError('No Compose files found in the selected folder.'); return; }
+  setBusy(true);
+  showResultsSkeleton();
+  try {
+    const r = await fetch('/api/scan-workspace', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        files,
+        profile: $('profile').value,
+        ignored: getIgnoredIds(),
+      }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'HTTP ' + r.status);
+    renderWorkspace(data);
+    loadHistory();
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+$('folder-btn').addEventListener('click', async () => {
+  if (window.pywebview?.api?.pick_folder) {
+    const res = await window.pywebview.api.pick_folder();
+    if (res?.files) scanWorkspaceFiles(res.files);
+  } else {
+    $('folder').click();
+  }
+});
+
+$('live-btn').addEventListener('click', async () => {
+  showError('');
+  setBusy(true);
+  showResultsSkeleton();
+  try {
+    const r = await fetch('/api/docker-live');
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'HTTP ' + r.status);
+    render(data);
+    loadHistory();
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setBusy(false);
+  }
+});
+
+$('folder').addEventListener('change', async (e) => {
+  const raw = Array.from(e.target.files || []).filter((f) => /\.ya?ml$|^dockerfile|^\.env|^\.gitignore$/i.test(f.name));
+  const files = await Promise.all(raw.slice(0, 50).map(async (f) => ({
+    path: f.webkitRelativePath || f.name,
+    content: await f.text(),
+  })));
+  e.target.value = '';
+  scanWorkspaceFiles(files);
+});
+
+// ---- Local SQLite History ----
+async function loadHistory() {
+  const box = $('history-list');
+  box.replaceChildren(h('div', { class: 'model-list' },
+    h('div', { class: 'model-row' }, skelBox('55%', 'skel-line'), skelBox('120px', 'skel-line sm')),
+    h('div', { class: 'model-row' }, skelBox('45%', 'skel-line'), skelBox('120px', 'skel-line sm'))));
+  try {
+    const res = await (await fetch('/api/history')).json();
+    const items = res.items || [];
+    if (!items.length) {
+      box.textContent = 'No scans recorded yet.';
+      return;
+    }
+    const list = h('div', { class: 'model-list' });
+    for (const it of items.slice(0, 8)) {
+      const sev = it.counts?.critical ? 'critical' : it.counts?.high ? 'high' : it.counts?.medium ? 'medium' : 'low';
+      list.append(h('div', { class: 'model-row' },
+        h('div', {},
+          h('span', { class: 'badge sev', sev }, `Grade ${it.grade} (${it.score})`),
+          h('strong', {}, it.source),
+          h('span', { class: 'meta' }, ` · ${it.services} svc · ${it.created_at.replace('T', ' ').replace('+00:00', ' UTC')}`)),
+        h('span', { class: 'meta' }, `C:${it.counts.critical} H:${it.counts.high} M:${it.counts.medium} L:${it.counts.low}`)));
+    }
+    box.replaceChildren(list);
+    if (window.anime && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      window.anime.animate('#monitor-list .model-row', { opacity: [0, 1], translateY: [6, 0], delay: window.anime.stagger(35), duration: 260, ease: 'outQuad' });
+    }
+  } catch {
+    box.textContent = 'History unavailable.';
+  }
+}
+
+$('clear-history').addEventListener('click', async () => {
+  await fetch('/api/history', { method: 'DELETE' });
+  loadHistory();
+});
+loadHistory();
+
+function chevIcon() {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('width', '15');
+  s.setAttribute('height', '15');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('fill', 'none');
+  s.setAttribute('stroke', 'currentColor');
+  s.setAttribute('stroke-width', '2');
+  s.setAttribute('class', 'chev');
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', 'M6 9l6 6 6-6');
+  s.append(p);
+  return s;
+}
+
+// ---- Local model manager (Ollama) ----
+let pulling = false;
+async function loadModels(keep) {
+  $('models').replaceChildren(
+    h('summary', {}, h('span', {}, 'Local models'), chevIcon()),
+    h('div', { class: 'model-list' }, h('div', { class: 'model-row' }, skelBox('60%', 'skel-line'), skelBox('80px', 'skel-line sm'))));
+  let m;
+  try { m = await (await fetch('/api/models')).json(); }
+  catch { m = { running: false, models: [], recommended: [] }; }
+
+  const dot = $('ollama-dot'), otxt = $('ollama-text');
+  if (m.running && m.models.length) {
+    dot.className = 'dot ok';
+    otxt.textContent = `Ollama ready · ${m.models.length} model${m.models.length === 1 ? '' : 's'}`;
+  } else if (m.running) {
+    dot.className = 'dot warn';
+    otxt.textContent = 'Ollama running · No models';
+  } else {
+    dot.className = 'dot';
+    otxt.textContent = 'Ollama offline (rule-only)';
+  }
+
+  const sel = $('model'), box = $('models');
+  sel.replaceChildren(...m.models.map((n) => h('option', { value: n }, n)));
+  sel.disabled = !$('ai').checked || !m.models.length;
+  sel.value = m.models.includes(keep) ? keep : (m.models.find((n) => n.startsWith('qwen2.5')) || m.models[0] || '');
+
+  const sys = m.system || {};
+  const recModel = sys.recommended_model || 'qwen2.5:7b';
+  const list = h('div', { class: 'model-list' }, ...m.recommended.map((r) => {
+    const done = m.models.includes(r.name);
+    const isBest = r.name === recModel;
+    const b = h('button', { type: 'button', class: isBest && !done ? 'sm primary' : 'sm', 'data-model': r.name }, done ? 'Installed' : 'Download');
+    b.disabled = done || !m.running;
+    return h('div', { class: 'model-row' },
+      h('div', {},
+        h('strong', {}, r.name),
+        isBest ? h('span', { class: 'badge sev', sev: 'low', style: 'margin-left:8px' }, 'Recommended') : '',
+        h('span', { class: 'meta' }, r.note)),
+      b);
+  }));
+
+  const setupActions = h('div', { class: 'actions', style: 'margin-top:10px' });
+  if (!m.running) {
+    if (sys.ollama_installed) {
+      const startBtn = h('button', { type: 'button', id: 'start-ollama', class: 'sm primary' }, 'Start Ollama');
+      setupActions.append(startBtn);
+    } else {
+      const instBtn = h('button', { type: 'button', id: 'install-ollama', class: 'sm primary' }, 'Install Ollama (ollama.com)');
+      setupActions.append(instBtn);
+    }
+  } else if (!m.models.length) {
+    const quickPull = h('button', { type: 'button', class: 'sm primary', 'data-model': recModel }, `Install ${recModel}`);
+    setupActions.append(quickPull);
+  }
+  setupActions.append(h('button', { type: 'button', id: 'refresh', class: 'sm' }, 'Refresh'));
+
+  const specNote = sys.reason ? `${sys.reason} (${sys.cpus || '?'} CPUs)` : '';
+  box.replaceChildren(
+    h('summary', {},
+      h('span', {}, m.running ? `Local models (${m.models.length} installed)` : 'AI setup needed (Ollama not running)'),
+      chevIcon()),
+    specNote ? h('div', { class: 'notice', style: 'margin-top:10px' }, specNote) : '',
+    h('p', { class: 'meta', style: 'margin:10px 0 0' }, !m.running
+      ? (sys.ollama_installed ? 'Ollama is installed on your PC but not running yet. Click Start Ollama below.' : 'No local AI engine detected. Install Ollama first, then click Refresh.')
+      : m.models.length ? 'Select an installed model above or download another:' : `No model installed yet. Click "Install ${recModel}" below to set up AI analysis:`),
+    setupActions,
+    list,
+    h('div', { id: 'pull', style: 'margin-top:10px' }));
+  box.open = !m.running || !m.models.length;
+}
+
+async function pull(name) {
+  if (pulling) return;
+  pulling = true;
+  const fill = h('div', { class: 'fill' }), txt = h('p', { class: 'meta', style: 'margin:6px 0 0' }, 'Starting download...');
+  $('pull').replaceChildren(h('div', { class: 'track' }, fill), txt);
+  try {
+    const r = await fetch('/api/pull', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: name }) });
+    if (!r.ok) throw new Error((await r.json()).error || 'HTTP ' + r.status);
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const ln of lines.filter((x) => x.trim())) {
+        const j = JSON.parse(ln);
+        if (j.error) throw new Error(j.error);
+        const pct = j.total ? Math.round((j.completed / j.total) * 100) : null;
+        if (pct !== null) fill.style.width = pct + '%';
+        txt.textContent = j.status + (pct !== null ? ` ${pct}%` : '');
+      }
+    }
+    await loadModels(name);
+  } catch (e) {
+    txt.textContent = 'Download failed: ' + e.message;
+  } finally {
+    pulling = false;
+  }
+}
+
+$('models').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.model) {
+    pull(b.dataset.model);
+  } else if (b.id === 'refresh') {
+    loadModels($('model').value);
+  } else if (b.id === 'start-ollama') {
+    b.disabled = true;
+    b.textContent = 'Starting...';
+    await fetch('/api/ollama/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    setTimeout(() => loadModels($('model').value), 1200);
+  } else if (b.id === 'install-ollama') {
+    await fetch('/api/ollama/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  }
+});
+loadModels();
+
+$('scan').addEventListener('click', scan);
+$('example').addEventListener('click', () => {
+  $('compose').value = EXAMPLE;
+  updateEditorMeta();
+  showError('');
+});
+$('file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (f) {
+    $('compose').value = await f.text();
+    updateEditorMeta();
+    showError('');
+  }
+  e.target.value = '';
+});
+$('compose').addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key === 'Enter') scan();
+});
+
+// ---- Desktop Watch-on-Save (pywebview) ----
+let watchTimer = null;
+function initDesktopWatch() {
+  if (!window.pywebview?.api?.open_and_watch) return;
+  const wb = $('watch-btn');
+  wb.classList.remove('hidden');
+  wb.addEventListener('click', async () => {
+    if (watchTimer) {
+      clearInterval(watchTimer);
+      watchTimer = null;
+      await window.pywebview.api.stop_watch();
+      wb.textContent = 'Watch file';
+      wb.classList.remove('primary');
+      return;
+    }
+    const res = await window.pywebview.api.open_and_watch();
+    if (!res) return;
+    $('compose').value = res.content;
+    updateEditorMeta();
+    wb.textContent = `Watching: ${res.name}`;
+    wb.classList.add('primary');
+    scan();
+    watchTimer = setInterval(async () => {
+      const poll = await window.pywebview.api.poll_watched();
+      if (!poll?.watching) {
+        clearInterval(watchTimer);
+        watchTimer = null;
+        wb.textContent = 'Watch file';
+        wb.classList.remove('primary');
+      } else if (poll.changed) {
+        $('compose').value = poll.content;
+        updateEditorMeta();
+        scan();
+      }
+    }, 1500);
+  });
+}
+if (window.pywebview?.api) initDesktopWatch();
+else window.addEventListener('pywebviewready', initDesktopWatch);
+
+// ---- Voice & Text AI Command Bar (EN / FR) ----
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SpeechRec) {
+  $('mic-btn').disabled = true;
+  $('mic-btn').title = 'Speech recognition unavailable in this WebView; type your command instead.';
+} else {
+  $('mic-btn').addEventListener('click', () => {
+    const rec = new SpeechRec();
+    rec.lang = $('voice-lang').value;
+    rec.interimResults = false;
+    $('mic-btn').textContent = 'Listening...';
+    rec.onresult = (ev) => {
+      $('cmd-input').value = ev.results[0][0].transcript;
+      runAICommand();
+    };
+    rec.onend = () => { $('mic-btn').textContent = 'Mic'; };
+    rec.onerror = () => { $('mic-btn').textContent = 'Mic'; };
+    rec.start();
+  });
+}
+
+async function runAICommand() {
+  const prompt = $('cmd-input').value.trim();
+  if (!prompt) return;
+  const box = $('cmd-preview');
+  box.replaceChildren(h('div', { class: 'card' }, skelBox('55%', 'skel-line'), skelBox('85%', 'skel-line sm')));
+  try {
+    const r = await fetch('/api/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prompt,
+        compose: $('compose').value,
+        model: $('model').value.trim(),
+        lang: $('voice-lang').value === 'ar-TN' ? 'ar-tn' : ($('voice-lang').value.startsWith('fr') ? 'fr' : 'en'),
+      }),
+    });
+    const plan = await r.json();
+    if (!r.ok) throw new Error(plan.error || 'Command failed');
+
+    const actions = h('div', { class: 'actions' });
+    if (plan.compose_yaml) {
+      const applyBtn = h('button', { type: 'button', class: 'sm primary' }, 'Apply & Scan');
+      applyBtn.addEventListener('click', () => {
+        $('compose').value = plan.compose_yaml;
+        updateEditorMeta();
+        box.replaceChildren();
+        scan();
+      });
+      const runBtn = h('button', { type: 'button', class: 'sm' }, 'Apply & Dry-run');
+      runBtn.addEventListener('click', async () => {
+        $('compose').value = plan.compose_yaml;
+        updateEditorMeta();
+        await fetch('/api/sandbox', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ compose: plan.compose_yaml, start: true }),
+        });
+        scan();
+        loadTelemetry();
+      });
+      actions.append(applyBtn, runBtn);
+    }
+    box.replaceChildren(h('div', { class: 'card' },
+      h('strong', {}, `${plan.action}: `),
+      plan.summary,
+      plan.compose_yaml ? h('pre', {}, plan.compose_yaml) : '',
+      actions));
+  } catch (e) {
+    box.replaceChildren(h('div', { class: 'notice error' }, e.message));
+  }
+}
+
+$('cmd-run').addEventListener('click', runAICommand);
+$('cmd-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') runAICommand(); });
+
+// ---- Container Monitor (Ports, Priority, Author, Executor, Debit & History) ----
+let monTimer = null;
+async function showContainerHistory(name) {
+  const det = $('monitor-detail');
+  det.replaceChildren(h('div', { class: 'card' }, skelBox('50%', 'skel-line'), skelBox('90%', 'skel-line sm')));
+  try {
+    const res = await (await fetch(`/api/containers/telemetry/${encodeURIComponent(name)}`)).json();
+    const rows = res.history || [];
+    if (!rows.length) {
+      det.replaceChildren(h('div', { class: 'notice' }, `No history recorded yet for ${name}.`));
+      return;
+    }
+    const list = h('div', { class: 'model-list' }, ...rows.slice(0, 12).map((r) =>
+      h('div', { class: 'model-row' },
+        h('span', { class: 'meta' }, r.created_at.replace('T', ' ').replace('+00:00', ' UTC')),
+        h('span', {}, `CPU ${r.cpu_pct}% · RAM ${r.mem_mb} MiB · Net RX ${r.net_rx_mb} / TX ${r.net_tx_mb} MiB · PIDs ${r.pids}`))));
+    det.replaceChildren(h('div', { class: 'card' },
+      h('div', { class: 'editor-head' },
+        h('strong', {}, `Resource & Debit History · ${name}`),
+        h('button', { type: 'button', class: 'sm ghost', onClick: () => det.replaceChildren() }, 'Close')),
+      list));
+  } catch (e) {
+    det.replaceChildren(h('div', { class: 'notice error' }, e.message));
+  }
+}
+
+async function loadTelemetry() {
+  const box = $('monitor-list');
+  box.replaceChildren(h('div', { class: 'model-list' },
+    h('div', { class: 'model-row' }, skelBox('70%', 'skel-line'), skelBox('120px', 'skel-line sm'))));
+  try {
+    const r = await fetch('/api/containers/telemetry');
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'Docker unavailable');
+    const items = data.containers || [];
+    if (!items.length) {
+      box.textContent = 'No running containers detected.';
+      return;
+    }
+    const list = h('div', { class: 'model-list' });
+    for (const c of items) {
+      const alertBadges = (c.alerts || []).map((a) => h('span', { class: 'badge sev', sev: 'critical' }, a));
+      if (c.alerts?.length && $('mon-auto').checked && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification(`AegisAI Alert · ${c.name}`, { body: c.alerts.join(' | ') });
+      }
+      const row = h('div', { class: 'model-row', style: 'cursor:pointer' },
+        h('div', {},
+          h('span', { class: 'badge sev', sev: c.priority }, c.priority),
+          h('strong', {}, c.name),
+          h('span', { class: 'meta' }, ` · ${c.image} · Executor: ${c.executor} · Author: ${c.author}`),
+          ...alertBadges,
+          h('div', { class: 'meta', style: 'margin-top:4px' },
+            `Ports: ${c.ports.length ? c.ports.join(', ') : 'none'} · CPU ${c.cpu_pct}% · RAM ${c.mem_mb} MiB · Net Debit RX ${c.net_rx_mb} / TX ${c.net_tx_mb} MiB · PIDs ${c.pids}`)),
+        h('button', { type: 'button', class: 'sm', onClick: () => showContainerHistory(c.name) }, 'History'));
+      list.append(row);
+    }
+    box.replaceChildren(list);
+    if (window.anime && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      window.anime.animate('#monitor-list .model-row', { opacity: [0, 1], translateY: [6, 0], delay: window.anime.stagger(35), duration: 260, ease: 'outQuad' });
+    }
+  } catch (e) {
+    box.replaceChildren(h('div', { class: 'notice' }, e.message));
+  }
+}
+
+$('mon-refresh').addEventListener('click', loadTelemetry);
+$('mon-auto').addEventListener('change', () => {
+  if ($('mon-auto').checked) {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+    loadTelemetry();
+    monTimer = setInterval(loadTelemetry, 5000);
+  } else {
+    clearInterval(monTimer);
+    monTimer = null;
+  }
+});
+</script>
+</body>
+</html>

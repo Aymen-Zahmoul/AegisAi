@@ -5,6 +5,7 @@ from aegisai.autofix import harden
 
 LAB = Path(__file__).parent.parent / "lab"
 INSECURE = (LAB / "docker-compose.insecure.yml").read_text(encoding="utf-8")
+SECURE = (LAB / "docker-compose.secure.yml").read_text(encoding="utf-8")
 
 
 class _Done:  # minimal stand-in for subprocess.CompletedProcess
@@ -40,8 +41,15 @@ def test_validation_only_does_not_need_the_guard(monkeypatch):
     assert not any("up" in c for c in calls)
 
 
-def test_the_hardened_copy_is_allowed_to_start(monkeypatch):
+def test_hardened_copy_with_remaining_secret_is_refused(monkeypatch):
     calls = _fake_docker(monkeypatch)
     result = sandbox.test_compose_sandbox(harden(INSECURE)["yaml"], start_containers=True)
+    assert result["blocked"] is True and "AEG-006:db" in result["blocking"]
+    assert not any("up" in c or "down" in c for c in calls)
+
+
+def test_secure_compose_is_allowed_to_start(monkeypatch):
+    calls = _fake_docker(monkeypatch)
+    result = sandbox.test_compose_sandbox(SECURE, start_containers=True)
     assert result["started"] is True and "blocked" not in result
     assert any("up" in c for c in calls) and any("down" in c for c in calls)  # and it is cleaned up

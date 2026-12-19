@@ -111,3 +111,6 @@ def test_compose_sandbox(yaml_text: str, start_containers: bool = False) -> dict
             return {"docker_available": True, "valid": True, "started": False, "error": "Sandbox startup timed out."}
         finally:
             subprocess.run([*base_cmd, "down", "--remove-orphans", "--volumes"], capture_output=True, text=True, timeout=30)
+
+
+test_compose_sandbox.__test__ = False
